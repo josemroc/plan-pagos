@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plan de Pagos - Seguimiento de Préstamo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(15, 23, 42, 0.06)',
+            'glow-emerald': '0 10px 30px -5px rgba(16, 185, 129, 0.25)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Animación suave para modales y notificaciones */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    /* Números tabulares para que la cuenta regresiva no salte */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Ocultar barra de scroll en el calendario horizontal manteniendo el deslizamiento táctil */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Barra de Control de Administrador (Solo visible cuando el admin está autenticado) -->
+  <div id="admin-toolbar" class="hidden sticky top-0 z-40 bg-slate-900 text-white shadow-lg border-b border-slate-700">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-sm font-semibold tracking-tight">Panel de Administrador</span>
+        <span id="preview-badge" class="hidden text-xs bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-medium">
+          Vista previa visitante
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-open-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Nueva cuota
+        </button>
+        <button id="btn-open-generator" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Generador rápido
+        </button>
+        <button id="btn-open-settings" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer">
+          <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Configurar
+        </button>
+        <button id="btn-toggle-preview" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          <span id="txt-toggle-preview">Ver como visitante</span>
+        </button>
+        <button id="btn-logout" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition cursor-pointer">
+          Salir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de Carga Inicial -->
+  <div id="loading-screen" class="fixed inset-0 z-50 bg-slate-50 flex flex-col items-center justify-center p-6">
+    <div class="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center mb-4">
+      <svg class="w-6 h-6 text-emerald-600 animate-spin" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+    </div>
+    <p class="text-sm font-medium text-slate-600">Conectando y sincronizando plan de pagos...</p>
+  </div>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+
+    <!-- Encabezado -->
+    <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div class="space-y-2 max-w-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 shadow-sm">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="header-status-text" class="text-xs font-semibold text-slate-700">Al día · Sincronizado en tiempo real</span>
+        </div>
+        <h1 id="loan-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          Plan de Pagos - Préstamo Personal
+        </h1>
+        <p id="loan-message" class="text-sm sm:text-base text-slate-600 leading-relaxed">
+          Gracias por tu confianza y apoyo. Aquí puedes consultar en cualquier momento el avance de los pagos y exactamente cuánto falta para la próxima cuota.
+        </p>
+      </div>
+
+      <!-- Botón discreto de acceso Admin (se oculta cuando ya está logueado) -->
+      <div id="public-admin-btn-container" class="flex-shrink-0">
+        <button id="btn-open-login" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-100 border border-slate-200 shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          Panel Admin
+        </button>
+      </div>
+    </header>
+
+    <!-- Tarjeta Destacada: Cuenta Regresiva o Celebración -->
+    <section id="hero-card" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white p-6 sm:p-8 shadow-xl">
+      <!-- Decoración sutil de fondo -->
+      <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-emerald-500/15 blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-amber-500/10 blur-3xl"></div>
+
+      <!-- Estado: Hay próxima cuota pendiente -->
+      <div id="countdown-view" class="relative z-10 space-y-6">
+        <!-- Fila superior: Monto + Total y Días restantes -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div class="space-y-2.5">
+            <div id="next-payment-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span id="next-payment-label">Próxima cuota programada</span>
+            </div>
+            <div>
+              <p class="text-slate-300 text-sm">Monto a pagar (<span id="next-installment-num">Cuota #3</span>)</p>
+              <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 mt-0.5">
+                <span id="next-payment-amount" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white tabular-nums">$200.00</span>
+                <span id="next-payment-total-context" class="text-sm sm:text-base font-medium text-slate-400 tabular-nums">/ $1,000.00 total</span>
+              </div>
+            </div>
+            <p class="text-sm text-slate-300 flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              <span>Fecha límite: <strong id="next-payment-date" class="text-white font-semibold capitalize">--</strong></span>
+            </p>
+          </div>
+
+          <!-- Indicador simplificado de días restantes -->
+          <div id="days-remaining-card" class="flex-shrink-0 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-5 py-4 sm:px-6 sm:py-5 md:text-right">
+            <span class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Tiempo restante</span>
+            <p id="days-remaining-text" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-1">Faltan 0 días</p>
+            <p id="days-remaining-sub" class="text-xs text-slate-300 mt-1">Mantente tranquilo, todo está programado</p>
+          </div>
+        </div>
+
+        <!-- Calendario Horizontal Deslizable por Día -->
+        <div class="pt-4 border-t border-white/10 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Calendario de días</span>
+              <span id="calendar-detail-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200 text-[11px] font-medium">
+                Desliza para ver el día de pago
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-center-payment" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 text-[11px] font-semibold transition cursor-pointer">
+                Ir al día de pago
+              </button>
+              <button id="btn-cal-prev" type="button" aria-label="Deslizar calendario a la izquierda" class="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+              </button>
+              <button id="btn-cal-next" type="button" aria-label="Deslizar calendario a la derecha" class="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tira deslizable de recuadros por día -->
+          <div id="horizontal-calendar" class="flex items-stretch gap-2 overflow-x-auto no-scrollbar scroll-smooth pb-1 select-none">
+            <!-- Recuadros generados dinámicamente -->
+          </div>
+
+          <!-- Detalle móvil/interactivo al tocar o pasar el cursor sobre una cuota -->
+          <div id="calendar-detail-mobile" class="text-xs text-slate-300 flex items-center justify-between gap-2 min-h-[20px]">
+            <span id="calendar-detail-text" class="truncate">Toca o desliza los días para ver el detalle</span>
+            <div class="flex items-center gap-3 text-[11px] text-slate-400 flex-shrink-0">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-white"></span>Hoy</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Próximo pago</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Estado: 100% Liquidado -->
+      <div id="celebration-view" class="hidden relative z-10 text-center py-4 space-y-3">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 mx-auto">
+          <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">¡Préstamo 100% Liquidado!</h2>
+        <p class="text-slate-300 max-w-lg mx-auto text-sm sm:text-base">
+          Todas las cuotas han sido completadas satisfactoriamente. ¡Muchas gracias por todo tu apoyo y confianza!
+        </p>
+      </div>
+
+      <!-- Estado: Sin cuotas registradas -->
+      <div id="empty-hero-view" class="hidden relative z-10 text-center py-4 space-y-2">
+        <h2 class="text-xl font-bold text-white">Aún no hay cuotas registradas</h2>
+        <p class="text-slate-300 text-sm">Inicia sesión en el Panel Admin para agregar cuotas o generar el calendario automáticamente.</p>
+      </div>
+    </section>
+
+    <!-- Barra de Progreso y Tarjetas Resumen -->
+    <section class="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-7 shadow-soft space-y-6">
+      <!-- Barra de progreso -->
+      <div class="space-y-2.5">
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Progreso general del préstamo</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Actualizado automáticamente con cada pago confirmado</p>
+          </div>
+          <span id="progress-percent" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">0%</span>
+        </div>
+        <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/60">
+          <div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700 ease-out" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- 4 Tarjetas Resumen -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="rounded-2xl bg-slate-50 border border-slate-200/70 p-4">
+          <p class="text-xs font-medium text-slate-500">Total del préstamo</p>
+          <p id="stat-total" class="text-lg sm:text-xl font-bold text-slate-900 mt-1 tabular-nums">$0.00</p>
+        </div>
+        <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 p-4">
+          <p class="text-xs font-medium text-emerald-700">Total pagado</p>
+          <p id="stat-paid" class="text-lg sm:text-xl font-bold text-emerald-700 mt-1 tabular-nums">$0.00</p>
+        </div>
+        <div class="rounded-2xl bg-amber-50/70 border border-amber-200/70 p-4">
+          <p class="text-xs font-medium text-amber-800">Saldo restante</p>
+          <p id="stat-remaining" class="text-lg sm:text-xl font-bold text-amber-800 mt-1 tabular-nums">$0.00</p>
+        </div>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200/70 p-4">
+          <p class="text-xs font-medium text-slate-500">Cuotas completadas</p>
+          <p id="stat-count" class="text-lg sm:text-xl font-bold text-slate-900 mt-1 tabular-nums">0 de 0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabla / Lista de Cuotas -->
+    <section class="bg-white rounded-3xl border border-slate-200/80 shadow-soft overflow-hidden">
+      <div class="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Calendario de Cuotas</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Detalle ordenado por fecha de vencimiento</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Pagado</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Próximo</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-300"></span>Pendiente</span>
+        </div>
+      </div>
+
+      <!-- Contenedor responsivo de la lista/tabla -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
+              <th class="py-3.5 px-4 sm:px-6">Cuota</th>
+              <th class="py-3.5 px-4">Vencimiento</th>
+              <th class="py-3.5 px-4">Monto</th>
+              <th class="py-3.5 px-4">Estado</th>
+              <th class="py-3.5 px-4">Nota / Referencia</th>
+              <th id="th-admin-actions" class="hidden py-3.5 px-4 sm:px-6 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="installments-tbody" class="divide-y divide-slate-100 text-sm">
+            <!-- Filas generadas dinámicamente -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="empty-table-msg" class="hidden p-10 text-center text-slate-500 text-sm">
+        No hay cuotas programadas todavía.
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pie de Página -->
+  <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
+    <p>Página de transparencia y seguimiento de préstamo personal.</p>
+    <p id="footer-sync-status" class="inline-flex items-center gap-1.5 text-slate-400">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      Datos protegidos y sincronizados en tiempo real
+    </p>
+  </footer>
+
+  <!-- ==================== MODALES ==================== -->
+
+  <!-- Modal: Iniciar Sesión Admin -->
+  <div id="modal-login" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-fade-in space-y-5">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Acceso de Administrador</h3>
+          <p class="text-xs text-slate-500 mt-1">Solo el titular puede editar cuotas y registrar pagos.</p>
+        </div>
+        <button data-close="modal-login" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Pestañas: PIN rápido / Correo y Contraseña (Firebase Auth) -->
+      <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl text-xs font-semibold">
+        <button id="tab-pin" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer">PIN de acceso</button>
+        <button id="tab-email" class="py-2 rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer">Correo (Firebase)</button>
+      </div>
+
+      <!-- Formulario PIN -->
+      <form id="form-login-pin" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Ingresa tu PIN de administrador</label>
+          <input id="input-admin-pin" type="password" inputmode="numeric" placeholder="Ej. 1234" required
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm tracking-widest" />
+          <p class="text-[11px] text-slate-400 mt-1.5">PIN por defecto para pruebas: <strong class="text-slate-600">1234</strong> (puedes cambiarlo en Configuración).</p>
+        </div>
+        <p id="login-pin-error" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition cursor-pointer">
+          Entrar al Panel
+        </button>
+      </form>
+
+      <!-- Formulario Correo y Contraseña -->
+      <form id="form-login-email" class="hidden space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Correo electrónico</label>
+          <input id="input-email" type="email" placeholder="tu@correo.com" required
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Contraseña</label>
+          <input id="input-password" type="password" placeholder="••••••••" required
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+        </div>
+        <p id="login-email-error" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">
+          Iniciar sesión con Firebase
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Agregar / Editar Cuota -->
+  <div id="modal-installment" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-fade-in space-y-5">
+      <div class="flex items-start justify-between">
+        <h3 id="modal-installment-title" class="text-lg font-bold text-slate-900">Nueva Cuota</h3>
+        <button data-close="modal-installment" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="form-installment" class="space-y-4">
+        <input type="hidden" id="inst-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Fecha de vencimiento</label>
+            <input id="inst-date" type="date" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Monto</label>
+            <input id="inst-amount" type="number" step="0.01" min="0.01" placeholder="200.00" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nota o referencia de pago (opcional)</label>
+          <input id="inst-note" type="text" placeholder="Ej. Transferencia #4821 / Pago móvil"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+        </div>
+        <div class="flex items-center gap-2.5 pt-1">
+          <input id="inst-paid" type="checkbox" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer" />
+          <label for="inst-paid" class="text-sm font-medium text-slate-700 cursor-pointer">Marcar como pagada</label>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close="modal-installment" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">Guardar cuota</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Marcar como Pagado (con nota rápida) -->
+  <div id="modal-mark-paid" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-fade-in space-y-5">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Confirmar Pago de Cuota</h3>
+          <p id="mark-paid-subtitle" class="text-xs text-slate-500 mt-1">Agrega una referencia opcional para dar mayor tranquilidad.</p>
+        </div>
+        <button data-close="modal-mark-paid" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="form-mark-paid" class="space-y-4">
+        <input type="hidden" id="mark-paid-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Referencia o nota del pago (opcional)</label>
+          <input id="mark-paid-note" type="text" placeholder="Ej. Transferencia #4821 - Banco Mercantil"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close="modal-mark-paid" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">Confirmar como Pagada</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Generador Rápido de Cuotas -->
+  <div id="modal-generator" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-fade-in space-y-5">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Generador Rápido de Cuotas</h3>
+          <p class="text-xs text-slate-500 mt-1">Crea todo tu calendario de pagos en segundos.</p>
+        </div>
+        <button data-close="modal-generator" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="form-generator" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Monto por cuota</label>
+            <input id="gen-amount" type="number" step="0.01" min="0.01" value="150" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cantidad de cuotas</label>
+            <input id="gen-count" type="number" min="1" max="60" value="6" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Frecuencia</label>
+            <select id="gen-freq" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm bg-white">
+              <option value="monthly">Mensual</option>
+              <option value="biweekly">Quincenal (15 días)</option>
+              <option value="weekly">Semanal (7 días)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Fecha 1ª cuota</label>
+            <input id="gen-start" type="date" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+        </div>
+        <div class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200/80">
+          <input id="gen-replace" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-amber-300 cursor-pointer" />
+          <label for="gen-replace" class="text-xs text-amber-900 leading-relaxed cursor-pointer">
+            <strong>Reemplazar cuotas actuales:</strong> Si lo marcas, se borrarán las cuotas anteriores antes de generar el nuevo calendario.
+          </label>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close="modal-generator" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition cursor-pointer">Generar calendario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Configurar Préstamo -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-fade-in space-y-5">
+      <div class="flex items-start justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Configuración del Préstamo</h3>
+        <button data-close="modal-settings" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="form-settings" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Título del préstamo</label>
+          <input id="set-title" type="text" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Símbolo de moneda</label>
+            <input id="set-currency" type="text" maxlength="6" placeholder="$" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">PIN de Administrador</label>
+            <input id="set-pin" type="text" maxlength="12" placeholder="1234" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Mensaje para el prestamista</label>
+          <textarea id="set-message" rows="3" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm resize-none"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close="modal-settings" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmar Eliminación -->
+  <div id="modal-confirm-delete" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-fade-in space-y-4">
+      <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-slate-900">¿Eliminar esta cuota?</h3>
+        <p class="text-xs text-slate-500 mt-1">Esta acción actualizará el total del préstamo de inmediato y no se puede deshacer.</p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button data-close="modal-confirm-delete" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+        <button id="btn-confirm-delete" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition cursor-pointer">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificación Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-xs bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2.5 animate-fade-in">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
+    <span id="toast-msg">Guardado correctamente</span>
+  </div>
+
+  <!-- Lógica de la Aplicación con Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONFIGURACIÓN E INICIALIZACIÓN DE FIREBASE
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'plan-pagos-prestamo';
+    const isStandaloneSite = typeof __firebase_config === 'undefined';
+    const firebaseConfig = !isStandaloneSite
+      ? JSON.parse(__firebase_config)
+      : {
+          apiKey: "AIzaSyCy68EAw3ZvBlMyn9h_WJWPKk-jFy90nOA",
+          authDomain: "plan-de-pagos-f5bea.firebaseapp.com",
+          projectId: "plan-de-pagos-f5bea",
+          storageBucket: "plan-de-pagos-f5bea.firebasestorage.app",
+          messagingSenderId: "908543037956",
+          appId: "1:908543037956:web:052f163219f80295b95b51"
+        };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Rutas estrictas de Firestore (datos públicos de lectura para el prestamista)
+    const configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'loan_config', 'main');
+    const installmentsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'installments');
+
+    // =========================================================================
+    // 2. ESTADO DE LA APLICACIÓN
+    // =========================================================================
+    const state = {
+      firebaseUser: null,
+      isAdmin: false,
+      previewAsVisitor: false,
+      config: {
+        title: 'Plan de Pagos - Préstamo Personal',
+        currency: '$',
+        message: 'Gracias por tu confianza y apoyo. Aquí puedes consultar en cualquier momento el avance de los pagos y exactamente cuánto falta para la próxima cuota.',
+        adminPin: '1234'
+      },
+      installments: [],
+      deleteTargetId: null
+    };
+
+    // =========================================================================
+    // 3. UTILIDADES DE FORMATO Y FECHAS
+    // =========================================================================
+    const WEEKDAYS_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const WEEKDAYS_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+    function parseISODate(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function diffDaysFromToday(dateStr) {
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const targetMidnight = parseISODate(dateStr);
+      return Math.round((targetMidnight - todayMidnight) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatMoney(amount) {
+      const num = Number(amount) || 0;
+      const formatted = num.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `${state.config.currency}${formatted}`;
+    }
+
+    function formatDateReadable(dateStr) {
+      if (!dateStr) return '--';
+      const date = parseISODate(dateStr);
+      return date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function toISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addMonths(date, months) {
+      const d = new Date(date.getTime());
+      const day = d.getDate();
+      d.setMonth(d.getMonth() + months);
+      if (d.getDate() < day) d.setDate(0);
+      return d;
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const dot = document.getElementById('toast-dot');
+      const msg = document.getElementById('toast-msg');
+      msg.textContent = message;
+      dot.className = `w-2 h-2 rounded-full flex-shrink-0 ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
+      toast.classList.remove('hidden');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // Cerrar modales con botones [data-close] o haciendo clic fuera del cuadro
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
+    });
+
+    ['modal-login', 'modal-installment', 'modal-mark-paid', 'modal-generator', 'modal-settings', 'modal-confirm-delete'].forEach(id => {
+      const modalEl = document.getElementById(id);
+      if (modalEl) {
+        modalEl.addEventListener('click', (e) => {
+          if (e.target === modalEl) closeModal(id);
+        });
+      }
+    });
+
+    function canEdit() {
+      return state.isAdmin && !state.previewAsVisitor;
+    }
+
+    // =========================================================================
+    // 4. DATOS DE EJEMPLO INICIALES (Solo la primera vez si Firestore está vacío)
+    // =========================================================================
+    async function seedInitialDataIfNeeded() {
+      try {
+        const configSnap = await getDoc(configDocRef);
+        if (!configSnap.exists()) {
+          await setDoc(configDocRef, state.config);
+
+          const instSnap = await getDocs(installmentsColRef);
+          if (instSnap.empty) {
+            const today = new Date();
+            const sampleInstallments = [
+              { dueDate: toISODate(addMonths(today, -2)), amount: 200, paid: true, note: 'Transferencia inicial confirmada' },
+              { dueDate: toISODate(addMonths(today, -1)), amount: 200, paid: true, note: 'Pago móvil #4821' },
+              { dueDate: toISODate(new Date(today.getTime() + 12 * 86400000)), amount: 200, paid: false, note: '' },
+              { dueDate: toISODate(addMonths(new Date(today.getTime() + 12 * 86400000), 1)), amount: 200, paid: false, note: '' },
+              { dueDate: toISODate(addMonths(new Date(today.getTime() + 12 * 86400000), 2)), amount: 200, paid: false, note: '' }
+            ];
+            for (const inst of sampleInstallments) {
+              await addDoc(installmentsColRef, inst);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error inicializando datos de ejemplo:', err);
+      }
+    }
+
+    // =========================================================================
+    // 5. RENDERIZADO DE LA INTERFAZ
+    // =========================================================================
+    function renderAll() {
+      const editable = canEdit();
+
+      // Barra de herramientas Admin y botón público
+      document.getElementById('admin-toolbar').classList.toggle('hidden', !state.isAdmin);
+      document.getElementById('public-admin-btn-container').classList.toggle('hidden', state.isAdmin);
+      document.getElementById('preview-badge').classList.toggle('hidden', !(state.isAdmin && state.previewAsVisitor));
+      document.getElementById('txt-toggle-preview').textContent = state.previewAsVisitor ? 'Volver a editar' : 'Ver como visitante';
+      document.getElementById('th-admin-actions').classList.toggle('hidden', !editable);
+
+      // Textos del encabezado
+      document.getElementById('loan-title').textContent = state.config.title;
+      document.getElementById('loan-message').textContent = state.config.message;
+
+      // Ordenar cuotas por fecha de vencimiento ascendente
+      const sorted = [...state.installments].sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+
+      // Cálculos financieros
+      const totalAmount = sorted.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+      const paidAmount = sorted.filter(i => i.paid).reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+      const remainingAmount = Math.max(0, totalAmount - paidAmount);
+      const paidCount = sorted.filter(i => i.paid).length;
+      const progressPercent = totalAmount > 0 ? Math.round((paidAmount / totalAmount) * 100) : 0;
+
+      // Próxima cuota pendiente
+      const nextIndex = sorted.findIndex(i => !i.paid);
+      const nextInstallment = nextIndex !== -1 ? sorted[nextIndex] : null;
+
+      // Estado del indicador superior
+      const todayStr = toISODate(new Date());
+      const hasOverdue = sorted.some(i => !i.paid && i.dueDate < todayStr);
+      const statusDot = document.getElementById('status-dot');
+      const statusText = document.getElementById('header-status-text');
+
+      if (sorted.length > 0 && !nextInstallment) {
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        statusText.textContent = 'Préstamo liquidado · 100% completado';
+      } else if (hasOverdue) {
+        statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-pulse';
+        statusText.textContent = 'Cuota pendiente de regularizar';
+      } else {
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        statusText.textContent = 'Al día · Sincronizado en tiempo real';
+      }
+
+      // Barra de progreso y tarjetas resumen
+      document.getElementById('progress-percent').textContent = `${progressPercent}%`;
+      document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+      document.getElementById('stat-total').textContent = formatMoney(totalAmount);
+      document.getElementById('stat-paid').textContent = formatMoney(paidAmount);
+      document.getElementById('stat-remaining').textContent = formatMoney(remainingAmount);
+      document.getElementById('stat-count').textContent = `${paidCount} de ${sorted.length}`;
+
+      // Tarjeta Hero (Días restantes + Calendario horizontal / Celebración / Vacío)
+      const countdownView = document.getElementById('countdown-view');
+      const celebrationView = document.getElementById('celebration-view');
+      const emptyHeroView = document.getElementById('empty-hero-view');
+
+      if (sorted.length === 0) {
+        countdownView.classList.add('hidden');
+        celebrationView.classList.add('hidden');
+        emptyHeroView.classList.remove('hidden');
+      } else if (!nextInstallment) {
+        countdownView.classList.add('hidden');
+        emptyHeroView.classList.add('hidden');
+        celebrationView.classList.remove('hidden');
+      } else {
+        celebrationView.classList.add('hidden');
+        emptyHeroView.classList.add('hidden');
+        countdownView.classList.remove('hidden');
+
+        document.getElementById('next-installment-num').textContent = `Cuota #${nextIndex + 1}`;
+        document.getElementById('next-payment-amount').textContent = formatMoney(nextInstallment.amount);
+        document.getElementById('next-payment-total-context').textContent = `/ ${formatMoney(totalAmount)} total`;
+        document.getElementById('next-payment-date').textContent = formatDateReadable(nextInstallment.dueDate);
+
+        renderDaysRemaining(nextInstallment.dueDate);
+        renderHorizontalCalendar(sorted, nextInstallment, nextIndex);
+      }
+
+      // Renderizar tabla de cuotas
+      renderTable(sorted, nextInstallment ? nextInstallment.id : null, editable);
+    }
+
+    function renderDaysRemaining(dueDateStr) {
+      const daysDiff = diffDaysFromToday(dueDateStr);
+      const badge = document.getElementById('next-payment-badge');
+      const label = document.getElementById('next-payment-label');
+      const card = document.getElementById('days-remaining-card');
+      const mainText = document.getElementById('days-remaining-text');
+      const subText = document.getElementById('days-remaining-sub');
+
+      if (daysDiff < 0) {
+        const lateDays = Math.abs(daysDiff);
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/30 text-rose-300 text-xs font-semibold';
+        label.textContent = 'Cuota vencida · Próxima a regularizar';
+        card.className = 'flex-shrink-0 rounded-2xl bg-rose-500/15 backdrop-blur-md border border-rose-400/30 px-5 py-4 sm:px-6 sm:py-5 md:text-right';
+        mainText.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight text-rose-300 mt-1';
+        mainText.textContent = lateDays === 1 ? 'Atrasado 1 día' : `Atrasado ${lateDays} días`;
+        subText.textContent = 'Pendiente de confirmar pago';
+      } else if (daysDiff === 0) {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold';
+        label.textContent = 'Fecha de pago programada para hoy';
+        card.className = 'flex-shrink-0 rounded-2xl bg-emerald-500/15 backdrop-blur-md border border-emerald-400/30 px-5 py-4 sm:px-6 sm:py-5 md:text-right';
+        mainText.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight text-emerald-300 mt-1';
+        mainText.textContent = 'El pago es hoy';
+        subText.textContent = 'Día programado para esta cuota';
+      } else if (daysDiff === 1) {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold';
+        label.textContent = 'Próxima cuota programada';
+        card.className = 'flex-shrink-0 rounded-2xl bg-amber-500/15 backdrop-blur-md border border-amber-400/30 px-5 py-4 sm:px-6 sm:py-5 md:text-right';
+        mainText.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-300 mt-1';
+        mainText.textContent = 'Falta 1 día (Mañana)';
+        subText.textContent = 'Todo listo para el pago de mañana';
+      } else {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold';
+        label.textContent = 'Próxima cuota programada';
+        card.className = 'flex-shrink-0 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-5 py-4 sm:px-6 sm:py-5 md:text-right';
+        mainText.className = 'text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-1';
+        mainText.textContent = `Faltan ${daysDiff} días`;
+        subText.textContent = 'Al día · Sin retrasos';
+      }
+    }
+
+    function renderHorizontalCalendar(sorted, nextInstallment, nextIndex) {
+      const container = document.getElementById('horizontal-calendar');
+      const detailPill = document.getElementById('calendar-detail-pill');
+      const detailText = document.getElementById('calendar-detail-text');
+      container.innerHTML = '';
+
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const todayStr = toISODate(today);
+      const nextDate = parseISODate(nextInstallment.dueDate);
+
+      // Rango: desde 3 días antes de hoy (o 3 días antes del pago si está vencido) hasta al menos 35 días o 7 días después del próximo pago
+      const startDate = new Date(Math.min(today.getTime(), nextDate.getTime()) - 3 * 86400000);
+      const minEnd = new Date(today.getTime() + 35 * 86400000);
+      const paymentPlusBuffer = new Date(nextDate.getTime() + 7 * 86400000);
+      const endDate = new Date(Math.max(minEnd.getTime(), paymentPlusBuffer.getTime()));
+
+      // Mapa rápido de cuotas por fecha ISO
+      const installmentsByDate = new Map();
+      sorted.forEach((inst, idx) => {
+        if (!installmentsByDate.has(inst.dueDate)) {
+          installmentsByDate.set(inst.dueDate, []);
+        }
+        installmentsByDate.get(inst.dueDate).push({ ...inst, number: idx + 1 });
+      });
+
+      const nextDayOfWeek = WEEKDAYS_LONG[nextDate.getDay()];
+      const defaultDetail = `Próximo pago: Cuota #${nextIndex + 1} · ${nextDayOfWeek} ${nextDate.getDate()} de ${MONTHS_SHORT[nextDate.getMonth()]} · ${formatMoney(nextInstallment.amount)}`;
+      detailPill.textContent = defaultDetail;
+      detailText.textContent = defaultDetail;
+
+      let prevMonth = -1;
+      let targetPaymentEl = null;
+
+      for (let d = new Date(startDate.getTime()); d <= endDate; d.setDate(d.getDate() + 1)) {
+        const iso = toISODate(d);
+        const dayNum = d.getDate();
+        const monthIdx = d.getMonth();
+        const weekDayShort = WEEKDAYS_SHORT[d.getDay()];
+        const weekDayLong = WEEKDAYS_LONG[d.getDay()];
+        const showMonth = monthIdx !== prevMonth;
+        prevMonth = monthIdx;
+
+        const isToday = iso === todayStr;
+        const isNextPayment = iso === nextInstallment.dueDate;
+        const isOverdueNext = isNextPayment && iso < todayStr;
+        const dayInstallments = installmentsByDate.get(iso) || [];
+        const hasOtherInstallment = !isNextPayment && dayInstallments.length > 0;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.date = iso;
+
+        let cardClasses = 'flex-shrink-0 w-[62px] sm:w-[68px] rounded-2xl p-2 flex flex-col items-center justify-between border transition cursor-pointer ';
+        let weekdayColor = 'text-slate-400';
+        let numberColor = 'text-slate-100';
+        let indicatorHtml = '<span class="h-3.5"></span>';
+
+        if (isNextPayment) {
+          if (isOverdueNext) {
+            cardClasses += 'bg-rose-500 text-white border-rose-400 shadow-lg ring-2 ring-rose-400/40';
+            weekdayColor = 'text-rose-100';
+            numberColor = 'text-white';
+            indicatorHtml = '<span class="text-[9px] font-bold uppercase tracking-wider bg-black/20 px-1.5 py-0.5 rounded-full mt-1">Pago</span>';
+          } else {
+            cardClasses += 'bg-amber-400 text-slate-950 border-amber-300 shadow-lg ring-2 ring-amber-300/40';
+            weekdayColor = 'text-amber-950/80';
+            numberColor = 'text-slate-950';
+            indicatorHtml = '<span class="text-[9px] font-extrabold uppercase tracking-wider bg-slate-950/15 px-1.5 py-0.5 rounded-full mt-1">Pago</span>';
+          }
+          targetPaymentEl = btn;
+        } else if (isToday) {
+          cardClasses += 'bg-white/15 border-white/50 text-white hover:bg-white/20';
+          weekdayColor = 'text-emerald-300';
+          numberColor = 'text-white';
+          indicatorHtml = '<span class="text-[9px] font-bold uppercase tracking-wider text-emerald-300 mt-1">Hoy</span>';
+        } else if (hasOtherInstallment) {
+          const allPaid = dayInstallments.every(i => i.paid);
+          cardClasses += allPaid
+            ? 'bg-emerald-500/15 border-emerald-400/30 hover:bg-emerald-500/25'
+            : 'bg-white/10 border-amber-400/30 hover:bg-white/15';
+          indicatorHtml = allPaid
+            ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 mb-0.5"></span>'
+            : '<span class="w-1.5 h-1.5 rounded-full bg-amber-300 mt-1.5 mb-0.5"></span>';
+        } else {
+          cardClasses += 'bg-white/5 border-white/10 hover:bg-white/10';
+        }
+
+        btn.className = cardClasses;
+        btn.innerHTML = `
+          <span class="text-[10px] font-bold uppercase tracking-wider ${showMonth ? (isNextPayment && !isOverdueNext ? 'text-amber-950' : 'text-emerald-300') : 'invisible'}">${MONTHS_SHORT[monthIdx]}</span>
+          <span class="text-[11px] font-medium ${weekdayColor}">${weekDayShort}</span>
+          <span class="text-lg font-extrabold tabular-nums leading-tight ${numberColor}">${dayNum}</span>
+          ${indicatorHtml}
+        `;
+
+        const showDetail = () => {
+          if (dayInstallments.length > 0) {
+            const first = dayInstallments[0];
+            const statusStr = first.paid ? 'Pagada' : (isNextPayment ? 'Próximo pago' : 'Programada');
+            const msg = `Cuota #${first.number} (${statusStr}) · ${weekDayLong} ${dayNum} de ${MONTHS_SHORT[monthIdx]} · ${formatMoney(first.amount)}`;
+            detailPill.textContent = msg;
+            detailText.textContent = msg;
+          } else {
+            const msg = `${weekDayLong} ${dayNum} de ${MONTHS_SHORT[monthIdx]}${isToday ? ' (Hoy)' : ''} · Sin cuota programada`;
+            detailPill.textContent = msg;
+            detailText.textContent = msg;
+          }
+        };
+
+        btn.addEventListener('click', showDetail);
+        btn.addEventListener('mouseenter', showDetail);
+        container.appendChild(btn);
+      }
+
+      // Centrar automáticamente el día de pago en la tira horizontal
+      const scrollToPayment = (smooth = false) => {
+        if (!targetPaymentEl) return;
+        const targetLeft = targetPaymentEl.offsetLeft - (container.clientWidth / 2) + (targetPaymentEl.clientWidth / 2);
+        container.scrollTo({ left: Math.max(0, targetLeft), behavior: smooth ? 'smooth' : 'auto' });
+      };
+
+      requestAnimationFrame(() => scrollToPayment(false));
+
+      // Botón rápido para centrar en el día de pago
+      const btnCenter = document.getElementById('btn-center-payment');
+      btnCenter.onclick = () => {
+        scrollToPayment(true);
+        detailPill.textContent = defaultDetail;
+        detailText.textContent = defaultDetail;
+      };
+    }
+
+    // Botones de flecha izquierda/derecha del calendario horizontal
+    document.getElementById('btn-cal-prev').addEventListener('click', () => {
+      document.getElementById('horizontal-calendar').scrollBy({ left: -260, behavior: 'smooth' });
+    });
+    document.getElementById('btn-cal-next').addEventListener('click', () => {
+      document.getElementById('horizontal-calendar').scrollBy({ left: 260, behavior: 'smooth' });
+    });
+
+    function renderTable(sorted, nextId, editable) {
+      const tbody = document.getElementById('installments-tbody');
+      const emptyMsg = document.getElementById('empty-table-msg');
+      tbody.innerHTML = '';
+
+      if (sorted.length === 0) {
+        emptyMsg.classList.remove('hidden');
+        return;
+      }
+      emptyMsg.classList.add('hidden');
+
+      const todayStr = toISODate(new Date());
+
+      sorted.forEach((item, index) => {
+        const isNext = item.id === nextId;
+        const isOverdue = !item.paid && item.dueDate < todayStr;
+
+        let badgeHtml = '';
+        if (item.paid) {
+          badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            Pagado
+          </span>`;
+        } else if (isOverdue) {
+          badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+            Vencido
+          </span>`;
+        } else if (isNext) {
+          badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+            Próximo pago
+          </span>`;
+        } else {
+          badgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200/70">
+            Pendiente
+          </span>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = `transition ${isNext && !item.paid ? 'bg-amber-50/30' : 'hover:bg-slate-50/70'}`;
+
+        const noteText = item.note ? `<span class="text-slate-600">${escapeHtml(item.note)}</span>` : `<span class="text-slate-300 italic">Sin nota</span>`;
+
+        let actionsTd = '';
+        if (editable) {
+          const toggleBtn = item.paid
+            ? `<button data-action="unpay" data-id="${item.id}" title="Marcar como pendiente" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">Pendiente</button>`
+            : `<button data-action="pay" data-id="${item.id}" title="Marcar como pagado" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">Pagar</button>`;
+
+          actionsTd = `
+            <td class="py-4 px-4 sm:px-6 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                ${toggleBtn}
+                <button data-action="edit" data-id="${item.id}" title="Editar cuota" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button data-action="delete" data-id="${item.id}" title="Eliminar cuota" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </td>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td class="py-4 px-4 sm:px-6 font-semibold text-slate-900 whitespace-nowrap">Cuota #${index + 1}</td>
+          <td class="py-4 px-4 text-slate-600 whitespace-nowrap">${formatDateReadable(item.dueDate)}</td>
+          <td class="py-4 px-4 font-bold text-slate-900 tabular-nums whitespace-nowrap">${formatMoney(item.amount)}</td>
+          <td class="py-4 px-4 whitespace-nowrap">${badgeHtml}</td>
+          <td class="py-4 px-4 text-xs max-w-[200px] truncate">${noteText}</td>
+          ${actionsTd}
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+      // Abrir modal de Login
+    document.getElementById('btn-open-login').addEventListener('click', () => {
+      document.getElementById('input-admin-pin').value = '';
+      document.getElementById('login-pin-error').classList.add('hidden');
+      document.getElementById('login-email-error').classList.add('hidden');
+      // En tu sitio publicado, mostrar primero el acceso con Correo (Firebase)
+      if (isStandaloneSite) {
+        tabEmail.click();
+      }
+      openModal('modal-login');
+    });
+
+    // Pestañas del modal de Login
+    const tabPin = document.getElementById('tab-pin');
+    const tabEmail = document.getElementById('tab-email');
+    const formPin = document.getElementById('form-login-pin');
+    const formEmail = document.getElementById('form-login-email');
+
+    tabPin.addEventListener('click', () => {
+      tabPin.className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer';
+      tabEmail.className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer';
+      formPin.classList.remove('hidden');
+      formEmail.classList.add('hidden');
+    });
+
+    tabEmail.addEventListener('click', () => {
+      tabEmail.className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer';
+      tabPin.className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer';
+      formEmail.classList.remove('hidden');
+      formPin.classList.add('hidden');
+    });
+
+    // Login con PIN
+    formPin.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const entered = document.getElementById('input-admin-pin').value.trim();
+      const expected = String(state.config.adminPin || '1234');
+      if (entered === expected) {
+        state.isAdmin = true;
+        state.previewAsVisitor = false;
+        closeModal('modal-login');
+        renderAll();
+        showToast('Modo Administrador activado');
+      } else {
+        const errEl = document.getElementById('login-pin-error');
+        errEl.textContent = 'PIN incorrecto. Intenta nuevamente.';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    // Login con Correo y Contraseña (Firebase Auth)
+    formEmail.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('input-email').value.trim();
+      const pass = document.getElementById('input-password').value;
+      const errEl = document.getElementById('login-email-error');
+      errEl.classList.add('hidden');
+
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        state.isAdmin = true;
+        state.previewAsVisitor = false;
+        closeModal('modal-login');
+        renderAll();
+        showToast('Sesión iniciada con Firebase');
+      } catch (err) {
+        errEl.textContent = 'Credenciales inválidas o proveedor no activado en Firebase.';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    // Ver como visitante / Volver a editar
+    document.getElementById('btn-toggle-preview').addEventListener('click', () => {
+      state.previewAsVisitor = !state.previewAsVisitor;
+      renderAll();
+    });
+
+    // Cerrar sesión Admin
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      state.isAdmin = false;
+      state.previewAsVisitor = false;
+      try {
+        if (state.firebaseUser && !state.firebaseUser.isAnonymous && isStandaloneSite) {
+          await signOut(auth);
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error('Error al cerrar sesión:', err);
+      }
+      renderAll();
+      showToast('Sesión de administrador cerrada');
+    });
+
+    // Acciones en la tabla (Pagar, Pendiente, Editar, Eliminar)
+    document.getElementById('installments-tbody').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || !canEdit() || !state.firebaseUser) return;
+
+      const action = btn.getAttribute('data-action');
+      const id = btn.getAttribute('data-id');
+      const item = state.installments.find(i => i.id === id);
+      if (!item) return;
+
+      if (action === 'pay') {
+        document.getElementById('mark-paid-id').value = id;
+        document.getElementById('mark-paid-note').value = item.note || '';
+        openModal('modal-mark-paid');
+      } else if (action === 'unpay') {
+        try {
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'installments', id), { paid: false });
+          showToast('Cuota marcada como pendiente');
+        } catch (err) {
+          showToast('Error al actualizar la cuota', true);
+        }
+      } else if (action === 'edit') {
+        document.getElementById('modal-installment-title').textContent = 'Editar Cuota';
+        document.getElementById('inst-id').value = item.id;
+        document.getElementById('inst-date').value = item.dueDate;
+        document.getElementById('inst-amount').value = item.amount;
+        document.getElementById('inst-note').value = item.note || '';
+        document.getElementById('inst-paid').checked = !!item.paid;
+        openModal('modal-installment');
+      } else if (action === 'delete') {
+        state.deleteTargetId = id;
+        openModal('modal-confirm-delete');
+      }
+    });
+
+    // Confirmar pago con nota
+    document.getElementById('form-mark-paid').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser) return;
+      const id = document.getElementById('mark-paid-id').value;
+      const note = document.getElementById('mark-paid-note').value.trim();
+      try {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'installments', id), {
+          paid: true,
+          note
+        });
+        closeModal('modal-mark-paid');
+        showToast('¡Pago confirmado y sincronizado!');
+      } catch (err) {
+        showToast('Error al confirmar el pago', true);
+      }
+    });
+
+    // Confirmar eliminación
+    document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
+      if (!state.deleteTargetId || !state.firebaseUser) return;
+      try {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'installments', state.deleteTargetId));
+        state.deleteTargetId = null;
+        closeModal('modal-confirm-delete');
+        showToast('Cuota eliminada');
+      } catch (err) {
+        showToast('Error al eliminar la cuota', true);
+      }
+    });
+
+    // Abrir modal Nueva Cuota
+    document.getElementById('btn-open-add').addEventListener('click', () => {
+      document.getElementById('modal-installment-title').textContent = 'Nueva Cuota';
+      document.getElementById('inst-id').value = '';
+      document.getElementById('inst-date').value = toISODate(new Date());
+      document.getElementById('inst-amount').value = '';
+      document.getElementById('inst-note').value = '';
+      document.getElementById('inst-paid').checked = false;
+      openModal('modal-installment');
+    });
+
+    // Guardar Nueva Cuota o Edición
+    document.getElementById('form-installment').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser) return;
+
+      const id = document.getElementById('inst-id').value;
+      const payload = {
+        dueDate: document.getElementById('inst-date').value,
+        amount: parseFloat(document.getElementById('inst-amount').value),
+        note: document.getElementById('inst-note').value.trim(),
+        paid: document.getElementById('inst-paid').checked
+      };
+
+      try {
+        if (id) {
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'installments', id), payload);
+          showToast('Cuota actualizada');
+        } else {
+          await addDoc(installmentsColRef, payload);
+          showToast('Nueva cuota agregada');
+        }
+        closeModal('modal-installment');
+      } catch (err) {
+        showToast('Error al guardar la cuota', true);
+      }
+    });
+
+    // Abrir modal Generador Rápido
+    document.getElementById('btn-open-generator').addEventListener('click', () => {
+      document.getElementById('gen-start').value = toISODate(new Date());
+      openModal('modal-generator');
+    });
+
+    // Ejecutar Generador Rápido
+    document.getElementById('form-generator').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser) return;
+
+      const amount = parseFloat(document.getElementById('gen-amount').value);
+      const count = parseInt(document.getElementById('gen-count').value, 10);
+      const freq = document.getElementById('gen-freq').value;
+      const startStr = document.getElementById('gen-start').value;
+      const replace = document.getElementById('gen-replace').checked;
+
+      const [y, m, d] = startStr.split('-').map(Number);
+      const startDate = new Date(y, m - 1, d);
+
+      try {
+        if (replace) {
+          const existing = await getDocs(installmentsColRef);
+          for (const docSnap of existing.docs) {
+            await deleteDoc(docSnap.ref);
+          }
+        }
+
+        for (let i = 0; i < count; i++) {
+          let due;
+          if (freq === 'monthly') {
+            due = addMonths(startDate, i);
+          } else if (freq === 'biweekly') {
+            due = new Date(startDate.getTime() + i * 15 * 24 * 60 * 60 * 1000);
+          } else {
+            due = new Date(startDate.getTime() + i * 7 * 24 * 60 * 60 * 1000);
+          }
+
+          await addDoc(installmentsColRef, {
+            dueDate: toISODate(due),
+            amount,
+            paid: false,
+            note: ''
+          });
+        }
+
+        closeModal('modal-generator');
+        showToast(`¡${count} cuotas generadas correctamente!`);
+      } catch (err) {
+        showToast('Error al generar el calendario', true);
+      }
+    });
+
+    // Abrir modal Configuración
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      document.getElementById('set-title').value = state.config.title;
+      document.getElementById('set-currency').value = state.config.currency;
+      document.getElementById('set-pin').value = state.config.adminPin || '1234';
+      document.getElementById('set-message').value = state.config.message;
+      openModal('modal-settings');
+    });
+
+    // Guardar Configuración
+    document.getElementById('form-settings').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.firebaseUser) return;
+
+      const newConfig = {
+        title: document.getElementById('set-title').value.trim(),
+        currency: document.getElementById('set-currency').value.trim() || '$',
+        adminPin: document.getElementById('set-pin').value.trim() || '1234',
+        message: document.getElementById('set-message').value.trim()
+      };
+
+      try {
+        await setDoc(configDocRef, newConfig);
+        closeModal('modal-settings');
+        showToast('Configuración guardada');
+      } catch (err) {
+        showToast('Error al guardar la configuración', true);
+      }
+    });
+
+    // =========================================================================
+    // 7. AUTENTICACIÓN INICIAL Y SUSCRIPCIÓN EN TIEMPO REAL A FIRESTORE
+    // =========================================================================
+    let unsubConfig = null;
+    let unsubInstallments = null;
+
+    async function initApp() {
+      try {
+        // Regla 3: Autenticar ANTES de cualquier consulta a Firestore
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error('Error en autenticación inicial:', err);
+      }
+
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) return;
+        state.firebaseUser = user;
+
+        // Si inició sesión con su correo personal de Firebase, activar Panel Admin automáticamente
+        if (!user.isAnonymous && user.email) {
+          state.isAdmin = true;
+        }
+
+        // Solo intentar crear datos de ejemplo si está en el preview o autenticado con correo
+        if (!isStandaloneSite || (!user.isAnonymous && user.email)) {
+          await seedInitialDataIfNeeded();
+        }
+
+        // Limpiar suscripciones previas si cambia el usuario
+        if (unsubConfig) unsubConfig();
+        if (unsubInstallments) unsubInstallments();
+
+        // Escuchar configuración en tiempo real
+        unsubConfig = onSnapshot(
+          configDocRef,
+          (docSnap) => {
+            if (docSnap.exists()) {
+              state.config = { ...state.config, ...docSnap.data() };
+              renderAll();
+            }
+          },
+          (err) => console.error('Error escuchando configuración:', err)
+        );
+
+        // Escuchar cuotas en tiempo real
+        unsubInstallments = onSnapshot(
+          installmentsColRef,
+          (snapshot) => {
+            state.installments = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderAll();
+            document.getElementById('loading-screen').classList.add('hidden');
+          },
+          (err) => {
+            console.error('Error escuchando cuotas:', err);
+            document.getElementById('loading-screen').classList.add('hidden');
+          }
+        );
+      });
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
